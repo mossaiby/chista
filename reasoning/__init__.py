@@ -1,42 +1,79 @@
 """
-Reasoning module — uncertainty-aware probabilistic reasoning layer.
+Reasoning package — Phase 8: Probabilistic Reasoning Layer.
 
-Public interface:
-    Evidence        — a single evidential unit with source and confidence
-    Hypothesis      — a claim supported/contradicted by evidence
-    ReasoningEngine — protocol for confidence propagation and conflict resolution
-    ReasoningError  — raised on reasoning failures
+Public surface
+--------------
+Data models:
+    Evidence                — single evidential unit (source, confidence, polarity)
+    Claim                   — uncertain claim extracted from evidence
+    Hypothesis              — statement supported and/or refuted by evidence
+    Contradiction           — tracked conflict between two hypotheses
+    ProbabilisticAnalogy    — cross-domain analogy with uncertainty
+    ReasoningError          — raised on reasoning failures
+    ReasoningEngine         — structural protocol for reasoning implementations
+
+Confidence propagation:
+    effective_confidence    — reliability-adjusted confidence for one evidence item
+    weight_by_reliability   — reliability-weighted average confidence
+    combine_independent     — noisy-OR combination for independent evidence
+    decay_with_distance     — multiplicative confidence decay over inference hops
+    propagate_confidence    — full for/against → net confidence pipeline
+
+Evidence aggregation:
+    aggregate_evidence      — weighted combination of evidence into a single item
+    bayesian_update         — single-step Bayesian posterior update
+    dempster_combine        — Dempster-Shafer combination for {T, F, Θ} frame
+    murphy_average          — Murphy's averaging rule for multiple mass functions
+
+Contradiction tracking:
+    detect_contradiction    — compare two hypotheses for conflict
+    track_contradictions    — find all pairwise contradictions in a list
+    resolve_contradiction   — select best-supported hypothesis from a contradiction
+
+Hypothesis management:
+    update_hypothesis       — incorporate new evidence and recompute confidence
+    rank_hypotheses         — sort hypotheses by descending confidence
+    select_best_hypothesis  — return the highest-confidence hypothesis
+    merge_hypotheses        — create one hypothesis from two compatible ones
+    make_probabilistic_analogy — build a ProbabilisticAnalogy from evidence
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
-
-@dataclass
-class Evidence:
-    """A single piece of evidence for or against a claim."""
-
-    evidence_id: str
-    source_id: str          # document / chunk / node that provides this evidence
-    claim: str
-    confidence: float       # posterior confidence in the claim [0, 1]
-    source_reliability: float = 1.0
-    provenance: dict[str, Any] = field(default_factory=dict)
-    metadata: dict[str, Any] = field(default_factory=dict)
-
-
-@dataclass
-class Hypothesis:
-    """A statement with supporting and contradicting evidence."""
-
-    hypothesis_id: str
-    statement: str
-    evidence_for: list[Evidence] = field(default_factory=list)
-    evidence_against: list[Evidence] = field(default_factory=list)
-    confidence: float = 0.5
-    status: str = "open"    # "open" | "supported" | "refuted" | "contested"
+from .aggregation import (
+    aggregate_evidence,
+    bayesian_update,
+    dempster_combine,
+    murphy_average,
+)
+from .confidence import (
+    combine_independent,
+    decay_with_distance,
+    effective_confidence,
+    propagate_confidence,
+    weight_by_reliability,
+)
+from .contradiction import (
+    detect_contradiction,
+    resolve_contradiction,
+    track_contradictions,
+)
+from .hypotheses import (
+    make_probabilistic_analogy,
+    merge_hypotheses,
+    rank_hypotheses,
+    select_best_hypothesis,
+    update_hypothesis,
+)
+from .models import (
+    Claim,
+    Contradiction,
+    Evidence,
+    Hypothesis,
+    ProbabilisticAnalogy,
+)
 
 
 class ReasoningError(Exception):
@@ -51,14 +88,14 @@ class ReasoningEngine(Protocol):
         """Aggregate confidence across *evidence*, returning a scalar in [0, 1]."""
         ...
 
-    def resolve_conflicts(
-        self, hypotheses: list[Hypothesis]
-    ) -> Hypothesis:
+    def resolve_conflicts(self, hypotheses: list[Hypothesis]) -> Hypothesis:
         """Select or synthesize the best-supported hypothesis from competing ones."""
         ...
 
     def aggregate_evidence(
-        self, evidence: list[Evidence], weights: list[float] | None = None
+        self,
+        evidence: list[Evidence],
+        weights: list[float] | None = None,
     ) -> Evidence:
         """Combine multiple evidence items into a single aggregated evidence object."""
         ...
@@ -70,4 +107,34 @@ class ReasoningEngine(Protocol):
         ...
 
 
-__all__ = ["Evidence", "Hypothesis", "ReasoningEngine", "ReasoningError"]
+__all__ = [
+    # Models
+    "Evidence",
+    "Claim",
+    "Hypothesis",
+    "Contradiction",
+    "ProbabilisticAnalogy",
+    "ReasoningError",
+    "ReasoningEngine",
+    # Confidence
+    "effective_confidence",
+    "weight_by_reliability",
+    "combine_independent",
+    "decay_with_distance",
+    "propagate_confidence",
+    # Aggregation
+    "aggregate_evidence",
+    "bayesian_update",
+    "dempster_combine",
+    "murphy_average",
+    # Contradiction
+    "detect_contradiction",
+    "track_contradictions",
+    "resolve_contradiction",
+    # Hypotheses
+    "update_hypothesis",
+    "rank_hypotheses",
+    "select_best_hypothesis",
+    "merge_hypotheses",
+    "make_probabilistic_analogy",
+]
