@@ -83,6 +83,11 @@ class FaissIndex:
         """Number of vectors currently stored in the index."""
         return self._index.ntotal
 
+    @property
+    def metric(self) -> str:
+        """Distance metric used by this index: ``"l2"`` or ``"cosine"``."""
+        return self._metric
+
     def add(self, records: list[EmbeddingRecord]) -> None:
         """Add *records* to the index.
 

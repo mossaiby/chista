@@ -185,6 +185,11 @@ class ProcessGraph:
         """Return the total number of process nodes."""
         return len(self._store.query({"node_type": "process"}))
 
+    def get_all_processes(self) -> list[ProcessNode]:
+        """Return all processes in the graph."""
+        nodes = self._store.query({"node_type": "process"})
+        return [_node_to_process(n) for n in nodes]
+
     # ------------------------------------------------------------------
     # Process-specific topology helpers
     # ------------------------------------------------------------------

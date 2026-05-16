@@ -1,43 +1,42 @@
 """
-Retrieval module — hybrid symbolic/neural retrieval engine.
+Retrieval package — Phase 10: Hybrid Retrieval Engine.
 
-Public interface:
-    Query           — a decomposed retrieval query with type hints
-    RetrievalResult — a single ranked result with provenance and score
-    RetrievalEngine — protocol for hybrid retrieval implementations
-    RetrievalError  — raised on retrieval failures
+Public surface
+--------------
+Data models:
+    Query             — structured retrieval query with modality hints
+    RetrievalResult   — single ranked result with score and provenance
+
+Search functions (one per modality):
+    symbolic_search   — keyword search over the property hypergraph
+    semantic_search   — embedding nearest-neighbour search via FAISS
+    process_search    — keyword search over process nodes
+    analogy_search    — structural analogy search via find_analogies
+
+Merging:
+    merge_results     — combine modality result lists with weighted scores
+    rank_results      — re-rank a flat list by confidence and provenance
+    DEFAULT_WEIGHTS   — default per-modality weight dict
+
+Engine:
+    HybridRetrievalEngine — implements RetrievalEngine protocol
+
+Protocol / error:
+    RetrievalEngine   — structural subtyping protocol
+    RetrievalError    — raised on retrieval failures
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Any, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
-
-@dataclass
-class Query:
-    """A structured retrieval query supporting multiple search modalities."""
-
-    query_id: str
-    text: str
-    query_types: list[str] = field(
-        default_factory=lambda: ["symbolic", "semantic", "process", "pattern"]
-    )
-    filters: dict[str, Any] = field(default_factory=dict)
-    top_k: int = 10
-    min_confidence: float = 0.0
-
-
-@dataclass
-class RetrievalResult:
-    """A single result returned by the retrieval engine."""
-
-    result_id: str
-    content: dict[str, Any]
-    score: float                # merged relevance score [0, 1]
-    retrieval_type: str         # which modality produced this result
-    provenance: dict[str, Any] = field(default_factory=dict)
-    confidence: float = 1.0
+from .analogy_search import analogy_search
+from .engine import HybridRetrievalEngine
+from .merger import DEFAULT_WEIGHTS, merge_results, rank_results
+from .models import Query, RetrievalResult
+from .process_search import process_search
+from .semantic import semantic_search
+from .symbolic import symbolic_search
 
 
 class RetrievalError(Exception):
@@ -46,10 +45,14 @@ class RetrievalError(Exception):
 
 @runtime_checkable
 class RetrievalEngine(Protocol):
-    """Protocol for hybrid retrieval implementations."""
+    """Protocol for hybrid retrieval implementations.
+
+    Any object that provides ``search``, ``rank``, and ``decompose`` with
+    matching signatures satisfies this protocol at runtime.
+    """
 
     def search(self, query: Query) -> list[RetrievalResult]:
-        """Execute *query* across all active modalities and return raw results."""
+        """Execute *query* across all active modalities and return results."""
         ...
 
     def rank(
@@ -65,4 +68,22 @@ class RetrievalEngine(Protocol):
         ...
 
 
-__all__ = ["Query", "RetrievalResult", "RetrievalEngine", "RetrievalError"]
+__all__ = [
+    # data models
+    "Query",
+    "RetrievalResult",
+    # search functions
+    "symbolic_search",
+    "semantic_search",
+    "process_search",
+    "analogy_search",
+    # merging
+    "merge_results",
+    "rank_results",
+    "DEFAULT_WEIGHTS",
+    # engine
+    "HybridRetrievalEngine",
+    # protocol / error
+    "RetrievalEngine",
+    "RetrievalError",
+]
