@@ -1,5 +1,6 @@
 """
-Reasoning package — Phase 8: Probabilistic Reasoning Layer.
+Reasoning package — Phase 8 (Probabilistic Reasoning Layer) +
+                    Phase 11 (Analogical Reasoning Engine).
 
 Public surface
 --------------
@@ -36,6 +37,15 @@ Hypothesis management:
     select_best_hypothesis  — return the highest-confidence hypothesis
     merge_hypotheses        — create one hypothesis from two compatible ones
     make_probabilistic_analogy — build a ProbabilisticAnalogy from evidence
+
+Analogical reasoning (Phase 11):
+    AnalogicalMatch         — one structurally similar process with full explanation
+    AnalogicalExplanation   — complete response to an analogical reasoning query
+    AnalogicalReasoningEngine — engine: parse text → find analogies → explain
+    AnalogicalEngine        — structural protocol for analogical engines
+    parse_description       — heuristic NL→ProcessNode parser
+    find_matches            — find top-k structural analogues for a ProcessNode
+    explain_match           — generate a rich AnalogicalMatch for one mapping
 """
 
 from __future__ import annotations
@@ -48,6 +58,12 @@ from .aggregation import (
     dempster_combine,
     murphy_average,
 )
+from .analogy_engine import (
+    AnalogicalReasoningEngine,
+    explain_match,
+    find_matches,
+)
+from .analogy_models import AnalogicalExplanation, AnalogicalMatch
 from .confidence import (
     combine_independent,
     decay_with_distance,
@@ -60,6 +76,7 @@ from .contradiction import (
     resolve_contradiction,
     track_contradictions,
 )
+from .description_parser import parse_description
 from .hypotheses import (
     make_probabilistic_analogy,
     merge_hypotheses,
@@ -107,8 +124,40 @@ class ReasoningEngine(Protocol):
         ...
 
 
+@runtime_checkable
+class AnalogicalEngine(Protocol):
+    """Protocol for analogical reasoning engine implementations."""
+
+    def parse(self, text: str, process_id: str | None = None) -> Any:
+        """Parse a natural-language description into a ProcessNode."""
+        ...
+
+    def find_matches(
+        self,
+        source: Any,
+        top_k: int | None = None,
+        min_similarity: float | None = None,
+    ) -> list[Any]:
+        """Find structurally similar processes for the given source."""
+        ...
+
+    def explain(self, mapping: Any, source: Any) -> AnalogicalMatch:
+        """Generate a rich explanation for one analogy mapping."""
+        ...
+
+    def reason(
+        self,
+        text: str,
+        top_k: int | None = None,
+        min_similarity: float | None = None,
+        process_id: str | None = None,
+    ) -> AnalogicalExplanation:
+        """Parse text, find analogies, and explain each one."""
+        ...
+
+
 __all__ = [
-    # Models
+    # Phase 8 models
     "Evidence",
     "Claim",
     "Hypothesis",
@@ -116,7 +165,7 @@ __all__ = [
     "ProbabilisticAnalogy",
     "ReasoningError",
     "ReasoningEngine",
-    # Confidence
+    # Phase 8 confidence
     "effective_confidence",
     "weight_by_reliability",
     "combine_independent",
@@ -137,4 +186,13 @@ __all__ = [
     "select_best_hypothesis",
     "merge_hypotheses",
     "make_probabilistic_analogy",
+    # Phase 11 models
+    "AnalogicalMatch",
+    "AnalogicalExplanation",
+    # Phase 11 engine
+    "AnalogicalReasoningEngine",
+    "AnalogicalEngine",
+    "parse_description",
+    "find_matches",
+    "explain_match",
 ]
