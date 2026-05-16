@@ -1,36 +1,48 @@
 """
-Embeddings module — local embedding models and FAISS vector index wrappers.
+Embeddings package — Phase 9: Embedding Layer.
 
-Public interface:
-    EmbeddingRecord — a stored embedding with its source identifier
-    EmbeddingModel  — protocol for local text embedding models
-    VectorIndex     — protocol for approximate nearest-neighbour indices
-    EmbeddingError  — raised on embedding or index failures
+Embeddings are *auxiliary retrieval signals only* and must never replace
+symbolic memory (see PLAN.md, Phase 9).
 
-Note: embeddings are auxiliary retrieval signals only.  They must never
-replace symbolic memory (see PLAN.md, Phase 9).
+Public surface
+--------------
+Data model:
+    EmbeddingRecord         — embedding vector paired with source metadata
+
+Local models:
+    HashEmbeddingModel      — deterministic hash-projection model (no downloads)
+    SentenceTransformerModel — neural model wrapper (requires sentence-transformers)
+
+FAISS index:
+    FaissIndex              — FAISS-backed ANN index implementing VectorIndex
+
+Encoders:
+    encode_chunk            — text representation of a Chunk
+    encode_process          — text representation of a ProcessNode
+    encode_pattern          — text representation of a Motif
+    encode_neighborhood     — text representation of a graph k-hop neighbourhood
+
+Protocols / errors (interface contract):
+    EmbeddingModel          — protocol for embedding model implementations
+    VectorIndex             — protocol for ANN index implementations
+    EmbeddingError          — raised on embedding or index failures
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 
+from .encoders import encode_chunk, encode_neighborhood, encode_pattern, encode_process
+from .hash_model import HashEmbeddingModel
+from .index import FaissIndex
+from .models import EmbeddingRecord
+from .sentence_model import SentenceTransformerModel
 
-@dataclass
-class EmbeddingRecord:
-    """An embedding vector paired with its source identifier and metadata."""
 
-    source_id: str
-    source_type: str          # "chunk" | "process" | "pattern" | "neighborhood"
-    vector: np.ndarray
-    model_id: str
-    metadata: dict[str, Any] = field(default_factory=dict)
-
-    class Config:
-        arbitrary_types_allowed = True
+class EmbeddingError(Exception):
+    """Raised when an embedding or index operation fails."""
 
 
 @runtime_checkable
@@ -76,8 +88,24 @@ class VectorIndex(Protocol):
         ...
 
 
-class EmbeddingError(Exception):
-    """Raised when an embedding or index operation fails."""
+__all__ = [
+    # Data model
+    "EmbeddingRecord",
+    # Models
+    "HashEmbeddingModel",
+    "SentenceTransformerModel",
+    # Index
+    "FaissIndex",
+    # Encoders
+    "encode_chunk",
+    "encode_process",
+    "encode_pattern",
+    "encode_neighborhood",
+    # Protocols / errors
+    "EmbeddingModel",
+    "VectorIndex",
+    "EmbeddingError",
+]
 
 
 __all__ = ["EmbeddingRecord", "EmbeddingModel", "VectorIndex", "EmbeddingError"]
