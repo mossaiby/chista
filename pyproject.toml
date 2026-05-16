@@ -8,6 +8,7 @@ packages = [
     {include = "ingestion"},
     {include = "extractors"},
     {include = "graphs"},
+    {include = "processes"},
     {include = "patterns"},
     {include = "reasoning"},
     {include = "retrieval"},
