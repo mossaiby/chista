@@ -1,92 +1,38 @@
 """
-Semantic chunker — converts a section list into :class:`~extractors.Chunk` objects.
+Semantic chunker convenience wrapper — Phase 3.
 
-Splitting strategy
-------------------
-1. Primary split: double-newline paragraph boundaries.
-2. Fallback for long paragraphs (> 1 200 chars): sliding sentence windows
-   with a 2-sentence overlap so citations are not isolated.
-3. Chunks shorter than ``MIN_CHUNK_CHARS`` are discarded as noise.
-
-Each chunk records the full section ancestry path for provenance.
+:func:`chunk_sections` is the single entry-point used by all ingestion
+pipelines.  It delegates to :class:`~ingestion.semantic_chunker.SemanticChunker`
+which implements equation boundary protection, citation locality preservation,
+and automatic semantic tagging.
 """
 
 from __future__ import annotations
 
-import re
-
 from extractors import Chunk
 
-from ._utils import build_section_path, make_id
 from .models import Section
+from .semantic_chunker import (
+    DEFAULT_MIN_CHARS,
+    DEFAULT_MAX_CHARS,
+    DEFAULT_SENTENCE_OVERLAP,
+    SemanticChunker,
+)
 
-MIN_CHUNK_CHARS = 30
-MAX_CHUNK_CHARS = 1_200
-SENTENCE_WINDOW_SIZE = 800
-SENTENCE_OVERLAP = 2  # sentences carried forward into the next window
+# Re-exported so callers that imported these names from ingestion.chunker
+# continue to work without modification.
+MIN_CHUNK_CHARS = DEFAULT_MIN_CHARS
+MAX_CHUNK_CHARS = DEFAULT_MAX_CHARS
+SENTENCE_OVERLAP = DEFAULT_SENTENCE_OVERLAP
+
+_default_chunker = SemanticChunker()
 
 
 def chunk_sections(sections: list[Section], doc_id: str) -> list[Chunk]:
-    """Convert *sections* into a flat list of :class:`~extractors.Chunk` objects."""
-    chunks: list[Chunk] = []
-    counter = 0
-    for section in sections:
-        section_path = build_section_path(section, sections)
-        for para in _split_section(section.text):
-            if len(para) < MIN_CHUNK_CHARS:
-                continue
-            chunk_id = make_id("chunk", doc_id, section.section_id, str(counter))
-            chunks.append(
-                Chunk(
-                    chunk_id=chunk_id,
-                    document_id=doc_id,
-                    section_path=section_path,
-                    text=para,
-                    semantic_tags=[],
-                )
-            )
-            counter += 1
-    return chunks
+    """Convert *sections* into semantically tagged :class:`~extractors.Chunk` objects.
 
+    This is a convenience wrapper around
+    :class:`~ingestion.semantic_chunker.SemanticChunker`.
+    """
+    return _default_chunker.chunk(sections, doc_id)
 
-# ---------------------------------------------------------------------------
-# Internal splitting helpers
-# ---------------------------------------------------------------------------
-
-
-def _split_section(text: str) -> list[str]:
-    """Split section text into paragraph-sized chunks."""
-    raw_paras = re.split(r"\n{2,}", text)
-    result: list[str] = []
-    for para in raw_paras:
-        para = para.strip()
-        if not para:
-            continue
-        if len(para) > MAX_CHUNK_CHARS:
-            result.extend(_sentence_windows(para))
-        else:
-            result.append(para)
-    return result
-
-
-def _sentence_windows(text: str) -> list[str]:
-    """Tile *text* into overlapping sentence windows."""
-    # Split on sentence-ending punctuation followed by whitespace + capital
-    sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z\"\(])", text)
-    windows: list[str] = []
-    current: list[str] = []
-    current_len = 0
-
-    for sent in sentences:
-        if current_len + len(sent) > SENTENCE_WINDOW_SIZE and current:
-            windows.append(" ".join(current))
-            # carry last SENTENCE_OVERLAP sentences into next window
-            current = current[-SENTENCE_OVERLAP:]
-            current_len = sum(len(s) for s in current)
-        current.append(sent)
-        current_len += len(sent)
-
-    if current:
-        windows.append(" ".join(current))
-
-    return windows

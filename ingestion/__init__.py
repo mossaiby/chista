@@ -40,6 +40,7 @@ from .models import (
     Section,
     TableRef,
 )
+from .semantic_chunker import SemanticChunker
 
 
 @runtime_checkable
@@ -66,6 +67,7 @@ __all__ = [
     # protocol / error
     "DocumentIngester",
     "IngestionError",
-    # entry point
+    # entry points
     "IngestionDispatcher",
+    "SemanticChunker",
 ]
