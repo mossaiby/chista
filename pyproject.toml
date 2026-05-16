@@ -15,6 +15,7 @@ packages = [
     {include = "embeddings"},
     {include = "api"},
     {include = "evaluation"},
+    {include = "memory"},
 ]
 
 [tool.poetry.dependencies]
