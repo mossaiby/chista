@@ -1,45 +1,71 @@
 """
-Ingestion module — ingest documents from PDF, Markdown, HTML, and plain text sources.
+Ingestion module — ingest documents from PDF, Markdown, HTML, and plain text.
 
-Public interface:
-    Document        — raw document container with provenance metadata
-    DocumentIngester — protocol for all ingestion implementations
-    IngestionError  — raised on ingestion failures
+Public interface
+----------------
+Data models:
+    Document          — raw byte-level document container
+    ParsedDocument    — fully parsed document with sections, citations, chunks
+    Section           — section hierarchy node with provenance
+    Citation          — in-text or bibliography citation
+    FigureRef         — figure reference with optional caption
+    TableRef          — table reference with optional caption
+
+Protocols / exceptions:
+    DocumentIngester  — protocol all concrete ingesters implement
+    IngestionError    — raised on ingestion failures
+
+Entry point:
+    IngestionDispatcher — routes a file to the correct ingester; optionally
+                          persists to archive via ``save=True``
+
+Submodules (not part of the public API):
+    ingestion.pdf, .markdown, .html, .text  — concrete ingesters
+    ingestion.chunker                        — semantic chunker
+    ingestion.store                          — SQLite-backed archive store
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
-
-@dataclass
-class Document:
-    """A raw ingested document with provenance metadata."""
-
-    document_id: str
-    source_path: str
-    content_type: str  # "pdf" | "markdown" | "html" | "text"
-    raw_content: bytes
-    metadata: dict = field(default_factory=dict)
-
-
-class IngestionError(Exception):
-    """Raised when document ingestion fails."""
+from .dispatcher import IngestionDispatcher
+from .models import (
+    Citation,
+    Document,
+    FigureRef,
+    IngestionError,
+    ParsedDocument,
+    Section,
+    TableRef,
+)
 
 
 @runtime_checkable
 class DocumentIngester(Protocol):
-    """Protocol for document ingestion implementations."""
+    """Protocol implemented by every concrete ingester."""
 
-    def ingest(self, path: Path) -> Document:
-        """Ingest a document from *path* and return a :class:`Document`."""
+    def ingest(self, path: Path) -> ParsedDocument:
+        """Ingest *path* and return a :class:`ParsedDocument`."""
         ...
 
     def supports(self, path: Path) -> bool:
-        """Return ``True`` if this ingester handles the given file type."""
+        """Return ``True`` if this ingester handles the file at *path*."""
         ...
 
 
-__all__ = ["Document", "DocumentIngester", "IngestionError"]
+__all__ = [
+    # data models
+    "Document",
+    "ParsedDocument",
+    "Section",
+    "Citation",
+    "FigureRef",
+    "TableRef",
+    # protocol / error
+    "DocumentIngester",
+    "IngestionError",
+    # entry point
+    "IngestionDispatcher",
+]
